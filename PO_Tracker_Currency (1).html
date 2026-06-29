@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PO Approval Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f5f3; --surface: #ffffff; --surface-2: #fafaf8;
+    --border: #e4e3de; --border-strong: #cac9c3;
+    --text-primary: #1a1a18; --text-secondary: #6b6b67; --text-muted: #9e9d98;
+    --accent: #1a6ef5; --accent-bg: #eef4ff; --accent-text: #1450c0;
+    --success: #1a8045; --success-bg: #eaf7f0; --success-text: #145c33;
+    --danger: #c62828; --danger-bg: #fdf0f0; --danger-text: #961d1d;
+    --warning-bg: #fffbea; --warning-text: #7a5c00;
+    --radius: 7px; --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 0 0 0.5px rgba(0,0,0,0.06);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text-primary); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* Header */
+  .header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.75rem; flex-wrap: wrap; gap: 12px; }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 36px; height: 36px; background: var(--accent); border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .logo-icon svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .header h1 { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+  .header-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .view-toggle { display: flex; border: 0.5px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+  .view-btn { padding: 7px 16px; font-size: 12px; font-weight: 500; border: none; background: var(--surface); color: var(--text-secondary); cursor: pointer; transition: background 0.15s; }
+  .view-btn:first-child { border-right: 0.5px solid var(--border-strong); }
+  .view-btn.active { background: var(--text-primary); color: #fff; }
+
+  /* Backup bar */
+  .backup-bar { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn-backup { height: 30px; padding: 0 12px; font-size: 11px; font-weight: 500; border-radius: var(--radius); border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; gap: 5px; white-space: nowrap; transition: all 0.12s; }
+  .btn-backup:hover { background: var(--surface-2); border-color: var(--border-strong); color: var(--text-primary); }
+  .btn-backup.btn-excel { border-color: #a8d5bc; color: var(--success-text); background: var(--success-bg); }
+  .btn-backup.btn-excel:hover { background: #d5f0e3; }
+  .btn-backup.btn-email { border-color: #b3cfff; color: var(--accent-text); background: var(--accent-bg); }
+  .btn-backup.btn-email:hover { background: #dceaff; }
+  .autosave-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--success); margin-right: 2px; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.75rem; }
+  .stats-row2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.75rem; margin-top: -1rem; }
+  .stat-card { background: var(--surface); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: var(--shadow); }
+  .stat-card .val { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; }
+  .stat-card .lbl { font-size: 11px; color: var(--text-muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .val-pending { color: var(--warning-text); } .val-approved { color: var(--success); } .val-amount { color: var(--accent); }
+
+  /* Add section */
+  .add-section { background: var(--surface); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem; box-shadow: var(--shadow); }
+  .add-section h2 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .add-row-1 { display: grid; grid-template-columns: 1fr 1fr 1.4fr 0.8fr; gap: 10px; margin-bottom: 10px; }
+  .add-row-2 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+  .field label { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 500; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .field input[type="text"], .field input[type="number"], .field input[type="url"] { width: 100%; height: 36px; padding: 0 10px; font-size: 13px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-primary); outline: none; }
+  .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,110,245,0.1); }
+  .field input::placeholder { color: var(--text-muted); }
+  .file-upload-area { border: 0.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); padding: 8px 10px; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 36px; transition: border-color 0.15s; }
+  .file-upload-area:hover { border-color: var(--accent); }
+  .file-upload-area input[type="file"] { display: none; }
+  .file-upload-area span { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-upload-area svg { flex-shrink: 0; }
+  .file-attached { border-color: var(--accent); border-style: solid; background: var(--accent-bg); }
+  .file-attached span { color: var(--accent-text); }
+  .btn-add { height: 36px; padding: 0 18px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-add:hover { background: #1450c0; }
+
+  /* Filter */
+  .filter-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px; }
+  .filters { display: flex; gap: 6px; }
+  .filter-pill { padding: 5px 14px; font-size: 12px; font-weight: 500; border: 0.5px solid var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text-secondary); cursor: pointer; transition: all 0.12s; }
+  .filter-pill.active { background: var(--text-primary); color: #fff; border-color: var(--text-primary); }
+  .result-count { font-size: 12px; color: var(--text-muted); }
+
+  /* Table */
+  .table-wrap { background: var(--surface); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  col.c-po{width:105px} col.c-vendor{width:130px} col.c-desc{width:145px} col.c-amt{width:85px} col.c-date{width:85px} col.c-docs{width:155px} col.c-status{width:88px} col.c-action{width:195px}
+  thead th { padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 0.5px solid var(--border); text-align: left; background: var(--surface-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tbody td { padding: 11px 12px; border-bottom: 0.5px solid var(--border); vertical-align: middle; overflow: hidden; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--surface-2); }
+  .po-num { font-weight: 600; font-size: 12px; font-family: 'SF Mono','Consolas',monospace; color: var(--text-primary); }
+  .vendor-name { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .desc-text { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .amount-cell { font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; font-size: 13px; }
+  .date-cell { color: var(--text-muted); font-size: 12px; }
+  .docs-cell { display: flex; flex-direction: column; gap: 5px; }
+  .doc-link { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: var(--accent-text); background: var(--accent-bg); border: 0.5px solid #b3cfff; border-radius: 5px; padding: 3px 8px; text-decoration: none; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .doc-link:hover { background: #dceaff; }
+  .doc-link svg { flex-shrink: 0; }
+  .doc-link.file-link { color: #5c3d9e; background: #f3eeff; border-color: #c9b3f0; }
+  .doc-link.file-link:hover { background: #e8deff; }
+  .no-docs { font-size: 12px; color: var(--text-muted); }
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge::before { content:''; width:6px; height:6px; border-radius:50%; }
+  .badge-pending { background: var(--warning-bg); color: var(--warning-text); }
+  .badge-pending::before { background: #d4a500; }
+  .badge-approved { background: var(--success-bg); color: var(--success-text); }
+  .badge-approved::before { background: var(--success); }
+  .badge-rejected { background: var(--danger-bg); color: var(--danger-text); }
+  .badge-rejected::before { background: var(--danger); }
+  .action-cell { min-width: 180px; }
+  .approve-block { display: flex; flex-direction: column; gap: 6px; }
+  .remark-inp { width: 100%; height: 30px; padding: 0 8px; font-size: 12px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-primary); outline: none; }
+  .remark-inp:focus { border-color: var(--accent); }
+  .remark-inp::placeholder { color: var(--text-muted); }
+  .action-btns { display: flex; gap: 6px; }
+  .btn-act { padding: 5px 12px; font-size: 12px; font-weight: 500; border-radius: var(--radius); border: 0.5px solid; cursor: pointer; display: flex; align-items: center; gap: 4px; transition: all 0.12s; background: #fff; }
+  .btn-approve { border-color: #a8d5bc; color: var(--success); }
+  .btn-approve:hover { background: var(--success-bg); }
+  .btn-reject { border-color: #f0b9b9; color: var(--danger); }
+  .btn-reject:hover { background: var(--danger-bg); }
+  .btn-delete { border-color: var(--border-strong); color: var(--text-muted); padding: 5px 9px; }
+  .btn-delete:hover { border-color: #f0b9b9; color: var(--danger); background: var(--danger-bg); }
+  .remark-display { font-size: 12px; color: var(--text-muted); font-style: italic; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .empty-state { padding: 3rem; text-align: center; }
+  .empty-state p { color: var(--text-muted); font-size: 13px; }
+  .manager-banner { background: var(--accent-bg); border: 0.5px solid #b3cfff; border-radius: 10px; padding: 0.85rem 1.1rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--accent-text); }
+  .manager-banner svg { width: 16px; height: 16px; flex-shrink: 0; }
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text-primary); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  @media (max-width: 700px) {
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .stats-row2 { grid-template-columns: repeat(3, 1fr); }
+    .add-row-1 { grid-template-columns: 1fr 1fr; }
+    .add-row-2 { grid-template-columns: 1fr; }
+    .backup-bar { justify-content: flex-start; }
+    table { font-size: 12px; }
+    thead th, tbody td { padding: 9px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+      </div>
+      <div>
+        <h1>PO Approval Tracker</h1>
+        <div class="header-sub" id="subtitle">Add and manage purchase orders</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="view-toggle">
+        <button class="view-btn active" onclick="setView('admin')" id="btn-admin">Finance Team Overview</button>
+        <button class="view-btn" onclick="setView('manager')" id="btn-manager">Abhik</button>
+      </div>
+      <div class="backup-bar">
+        <span class="btn-backup" style="cursor:default; pointer-events:none;">
+          <span class="autosave-dot"></span> Auto-saved
+        </span>
+        <button class="btn-backup" onclick="downloadBackup()" title="Download full data as JSON backup">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Backup (.json)
+        </button>
+        <button class="btn-backup btn-excel" onclick="downloadExcel()" title="Download Excel spreadsheet">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          Download Excel
+        </button>
+        <button class="btn-backup btn-email" onclick="emailSummary()" title="Send summary via email">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          Email summary
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><div class="val" id="s-total">0</div><div class="lbl">Total POs</div></div>
+    <div class="stat-card"><div class="val val-pending" id="s-pending">0</div><div class="lbl">Pending</div></div>
+    <div class="stat-card"><div class="val val-approved" id="s-approved">0</div><div class="lbl">Approved</div></div>
+  </div>
+  <div class="stats-row2">
+    <div class="stat-card"><div class="val val-amount" id="s-value-gbp">£0</div><div class="lbl">Total Raised · GBP</div></div>
+    <div class="stat-card"><div class="val val-amount" id="s-value-usd">$0</div><div class="lbl">Total Raised · USD</div></div>
+    <div class="stat-card"><div class="val val-amount" id="s-value-inr">₹0</div><div class="lbl">Total Raised · INR</div></div>
+  </div>
+
+  <div id="manager-banner" class="manager-banner" style="display:none">
+    <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    Abhik's view — review attached documents and links, then approve or reject each pending PO.
+  </div>
+
+  <div id="add-section" class="add-section">
+    <h2>New purchase order</h2>
+    <div class="add-row-1">
+      <div class="field"><label>PO number</label><input type="text" id="inp-po" placeholder="PO-2025-001"></div>
+      <div class="field"><label>Vendor</label><input type="text" id="inp-vendor" placeholder="Vendor name"></div>
+      <div class="field"><label>Description</label><input type="text" id="inp-desc" placeholder="Item or service"></div>
+      <div class="field"><label>Amount</label><div style="display:flex;gap:8px"><select id="inp-currency" style="width:90px"><option value="GBP">GBP (£)</option><option value="USD">USD ($)</option><option value="INR">INR (₹)</option></select><input type="number" id="inp-amt" placeholder="0" min="0" style="flex:1"></div></div>
+    </div>
+    <div class="add-row-2">
+      <div class="field">
+        <label>Product / PLS link (optional)</label>
+        <input type="url" id="inp-url" placeholder="https://supplier.com/catalogue or Google Drive link">
+      </div>
+      <div class="field">
+        <label>Attach PI / document (optional)</label>
+        <div class="file-upload-area" id="file-drop-area" onclick="document.getElementById('inp-file').click()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          <span id="file-label">Click to attach PDF, image, or document</span>
+          <input type="file" id="inp-file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.doc,.docx" onchange="handleFileSelect(this)">
+        </div>
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:transparent;margin-bottom:4px;">Add</label>
+        <button class="btn-add" onclick="addPO()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add PO
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="filter-row">
+    <div class="filters">
+      <button class="filter-pill active" onclick="setFilter('all',this)">All</button>
+      <button class="filter-pill" onclick="setFilter('pending',this)">Pending</button>
+      <button class="filter-pill" onclick="setFilter('approved',this)">Approved</button>
+      <button class="filter-pill" onclick="setFilter('rejected',this)">Rejected</button>
+    </div>
+    <span class="result-count" id="result-count"></span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <colgroup><col class="c-po"><col class="c-vendor"><col class="c-desc"><col class="c-amt"><col class="c-date"><col class="c-docs"><col class="c-status"><col class="c-action"></colgroup>
+      <thead>
+        <tr>
+          <th>PO number</th><th>Vendor</th><th>Description</th>
+          <th style="text-align:right">Amount</th><th>Date</th>
+          <th>Documents</th><th>Status</th><th id="th-last">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="po-tbody"></tbody>
+    </table>
+    <div id="empty-state" class="empty-state" style="display:none">
+      <p>No purchase orders found. Add one above.</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'po_tracker_data';
+let pendingFile = null;
+
+// ── Persistence ──────────────────────────────────────────────
+function saveToStorage() {
+  try {
+    // Strip file dataUrl from storage to keep size manageable (files stay in memory only)
+    const slim = pos.map(p => ({ ...p, file: p.file ? { name: p.file.name, type: p.file.type } : null }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ pos: slim, nextId }));
+  } catch(e) { /* quota exceeded — silently skip */ }
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    pos = data.pos || [];
+    nextId = data.nextId || pos.length + 1;
+    return true;
+  } catch(e) { return false; }
+}
+
+// ── Data ─────────────────────────────────────────────────────
+let pos = [
+  { id:1, po:'PO-2025-001', vendor:'Fableroom Ltd',      desc:'Sofas – Spring order',    amount:4200, currency:'GBP', date:'2025-06-20', status:'pending',  remark:'', url:'', file:null },
+  { id:2, po:'PO-2025-002', vendor:'Trampoline Supplies', desc:'Packaging material',       amount:850,  currency:'GBP', date:'2025-06-22', status:'approved', remark:'Approved – urgent delivery', url:'', file:null },
+  { id:3, po:'PO-2025-003', vendor:'UK Freight Co.',      desc:'Delivery charges Q3',      amount:1100, currency:'GBP', date:'2025-06-25', status:'pending',  remark:'', url:'', file:null },
+];
+let nextId = 4;
+let currentFilter = 'all';
+let currentView = 'admin';
+
+// Load saved data if available
+loadFromStorage();
+
+// ── Helpers ───────────────────────────────────────────────────
+function fmtCurrency(n, currency) {
+  const symbols = { GBP: '£', USD: '$', INR: '₹' };
+  const sym = symbols[currency] || '£';
+  return sym + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+function fmt(n, currency) { return fmtCurrency(n, currency || 'GBP'); }
+function fmtDate(s) { return new Date(s).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function todayStr() { return new Date().toISOString().slice(0,10); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── File handling ─────────────────────────────────────────────
+function handleFileSelect(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    pendingFile = { name: file.name, dataUrl: e.target.result, type: file.type };
+    document.getElementById('file-drop-area').classList.add('file-attached');
+    document.getElementById('file-label').textContent = '📎 ' + file.name;
+  };
+  reader.readAsDataURL(file);
+}
+
+function openFile(id) {
+  const p = pos.find(x => x.id === id);
+  if (!p || !p.file || !p.file.dataUrl) { showToast('File not available (open original file to view)'); return; }
+  const win = window.open();
+  if (p.file.type === 'application/pdf' || p.file.type.startsWith('image/')) {
+    win.document.write('<html><body style="margin:0"><iframe src="' + p.file.dataUrl + '" style="width:100%;height:100vh;border:none"></iframe></body></html>');
+  } else {
+    const a = win.document.createElement('a');
+    a.href = p.file.dataUrl; a.download = p.file.name;
+    win.document.body.appendChild(a); a.click(); win.close();
+  }
+}
+
+// ── View / Filter ─────────────────────────────────────────────
+function setView(v) {
+  currentView = v;
+  const isMgr = v === 'manager';
+  document.getElementById('btn-admin').classList.toggle('active', !isMgr);
+  document.getElementById('btn-manager').classList.toggle('active', isMgr);
+  document.getElementById('add-section').style.display = isMgr ? 'none' : '';
+  document.getElementById('manager-banner').style.display = isMgr ? '' : 'none';
+  document.getElementById('subtitle').textContent = isMgr ? 'Abhik – review and approve purchase orders' : 'Add and manage purchase orders';
+  document.getElementById('th-last').textContent = isMgr ? 'Approve / Reject' : 'Actions';
+  render();
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+// ── CRUD ──────────────────────────────────────────────────────
+function addPO() {
+  const po  = document.getElementById('inp-po').value.trim();
+  const vendor = document.getElementById('inp-vendor').value.trim();
+  const desc = document.getElementById('inp-desc').value.trim();
+  const amt = parseFloat(document.getElementById('inp-amt').value);
+  const currency = document.getElementById('inp-currency').value;
+  const url = document.getElementById('inp-url').value.trim();
+  if (!po || !vendor || !desc || isNaN(amt) || amt < 0) { alert('Please fill in PO number, vendor, description and amount.'); return; }
+  pos.push({ id:nextId++, po, vendor, desc, amount:amt, currency, date:todayStr(), status:'pending', remark:'', url, file:pendingFile });
+  ['inp-po','inp-vendor','inp-desc','inp-amt','inp-url'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('inp-currency').value = 'GBP';
+  pendingFile = null;
+  document.getElementById('inp-file').value = '';
+  document.getElementById('file-drop-area').classList.remove('file-attached');
+  document.getElementById('file-label').textContent = 'Click to attach PDF, image, or document';
+  saveToStorage();
+  render();
+  showToast('PO added and auto-saved ✓');
+}
+
+function approve(id) {
+  const p = pos.find(x => x.id === id);
+  p.remark = (document.getElementById('rm-'+id)||{}).value||'';
+  p.status = 'approved';
+  saveToStorage(); render(); showToast('PO approved ✓');
+}
+
+function reject(id) {
+  const p = pos.find(x => x.id === id);
+  p.remark = (document.getElementById('rm-'+id)||{}).value||'';
+  p.status = 'rejected';
+  saveToStorage(); render(); showToast('PO rejected');
+}
+
+function deletePO(id) {
+  if (confirm('Remove this PO?')) { pos = pos.filter(p => p.id !== id); saveToStorage(); render(); showToast('PO removed'); }
+}
+
+// ── Excel download ────────────────────────────────────────────
+function downloadExcel() {
+  const headers = ['PO Number','Vendor','Description','Currency','Amount','Date Added','Status','Remark','Link'];
+  const rows = pos.map(p => [
+    p.po, p.vendor, p.desc, p.currency || 'GBP', p.amount,
+    fmtDate(p.date), p.status.charAt(0).toUpperCase()+p.status.slice(1),
+    p.remark || '', p.url || ''
+  ]);
+
+  // Build CSV (opens cleanly in Excel)
+  const escape = v => '"' + String(v).replace(/"/g,'""') + '"';
+  const csv = [headers, ...rows].map(r => r.map(escape).join(',')).join('\r\n');
+  const BOM = '\uFEFF'; // UTF-8 BOM for Excel
+  const blob = new Blob([BOM + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const today = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = 'PO_Tracker_' + today + '.csv';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast('Excel file downloaded ✓');
+}
+
+// ── JSON backup ───────────────────────────────────────────────
+function downloadBackup() {
+  const slim = pos.map(p => ({ ...p, file: p.file ? { name: p.file.name, type: p.file.type } : null }));
+  const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), pos: slim }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const today = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = 'PO_Backup_' + today + '.json';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast('Backup downloaded ✓');
+}
+
+// ── Email summary ─────────────────────────────────────────────
+function emailSummary() {
+  const today = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  const pending  = pos.filter(p => p.status==='pending');
+  const approved = pos.filter(p => p.status==='approved');
+  const rejected = pos.filter(p => p.status==='rejected');
+  const totalGBP = pos.filter(p=>(p.currency||'GBP')==='GBP').reduce((s,p)=>s+p.amount,0);
+  const totalUSD = pos.filter(p=>p.currency==='USD').reduce((s,p)=>s+p.amount,0);
+  const totalINR = pos.filter(p=>p.currency==='INR').reduce((s,p)=>s+p.amount,0);
+
+  let body = 'PO Approval Tracker – Summary as of ' + today + '\n';
+  body += '='.repeat(50) + '\n\n';
+  body += 'OVERVIEW\n';
+  body += 'Total POs: ' + pos.length + '   |   Pending: ' + pending.length + '   |   Approved: ' + approved.length + '   |   Rejected: ' + rejected.length + '\n';
+  if (totalGBP) body += 'Total GBP: ' + fmt(totalGBP, 'GBP') + '\n';
+  if (totalUSD) body += 'Total USD: ' + fmt(totalUSD, 'USD') + '\n';
+  if (totalINR) body += 'Total INR: ' + fmt(totalINR, 'INR') + '\n';
+  body += '\n';
+
+  if (pending.length) {
+    body += 'PENDING APPROVAL (' + pending.length + ')\n' + '-'.repeat(40) + '\n';
+    pending.forEach(p => { body += p.po + ' | ' + p.vendor + ' | ' + p.desc + ' | ' + fmt(p.amount, p.currency) + '\n'; });
+    body += '\n';
+  }
+  if (approved.length) {
+    body += 'APPROVED (' + approved.length + ')\n' + '-'.repeat(40) + '\n';
+    approved.forEach(p => { body += p.po + ' | ' + p.vendor + ' | ' + fmt(p.amount, p.currency) + (p.remark ? ' | Note: '+p.remark : '') + '\n'; });
+    body += '\n';
+  }
+  if (rejected.length) {
+    body += 'REJECTED (' + rejected.length + ')\n' + '-'.repeat(40) + '\n';
+    rejected.forEach(p => { body += p.po + ' | ' + p.vendor + ' | ' + fmt(p.amount, p.currency) + (p.remark ? ' | Reason: '+p.remark : '') + '\n'; });
+  }
+
+  const subject = encodeURIComponent('PO Tracker Summary – ' + today);
+  const encodedBody = encodeURIComponent(body);
+  window.location.href = 'mailto:?subject=' + subject + '&body=' + encodedBody;
+  showToast('Opening email app…');
+}
+
+// ── Render ────────────────────────────────────────────────────
+function buildDocsCell(p) {
+  const parts = [];
+  if (p.url) {
+    let label = p.url;
+    try { label = new URL(p.url).hostname.replace('www.',''); } catch(e) {}
+    parts.push(`<a class="doc-link" href="${p.url}" target="_blank" rel="noopener"><svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>${label}</a>`);
+  }
+  if (p.file) {
+    const icon = p.file.type==='application/pdf'?'📄':p.file.type.startsWith('image/')?'🖼️':'📎';
+    const short = p.file.name.length>18 ? p.file.name.slice(0,15)+'…' : p.file.name;
+    parts.push(`<a class="doc-link file-link" href="javascript:void(0)" onclick="openFile(${p.id})"><svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>${icon} ${short}</a>`);
+  }
+  return parts.length ? '<div class="docs-cell">'+parts.join('')+'</div>' : '<span class="no-docs">—</span>';
+}
+
+function render() {
+  const filtered = pos.filter(p => currentFilter==='all' || p.status===currentFilter);
+  const isMgr = currentView==='manager';
+  document.getElementById('s-total').textContent = pos.length;
+  document.getElementById('s-pending').textContent = pos.filter(p=>p.status==='pending').length;
+  document.getElementById('s-approved').textContent = pos.filter(p=>p.status==='approved').length;
+
+  const totalGBP = pos.filter(p=>(p.currency||'GBP')==='GBP').reduce((s,p)=>s+p.amount,0);
+  const totalUSD = pos.filter(p=>p.currency==='USD').reduce((s,p)=>s+p.amount,0);
+  const totalINR = pos.filter(p=>p.currency==='INR').reduce((s,p)=>s+p.amount,0);
+  document.getElementById('s-value-gbp').textContent = fmt(totalGBP, 'GBP');
+  document.getElementById('s-value-usd').textContent = fmt(totalUSD, 'USD');
+  document.getElementById('s-value-inr').textContent = fmt(totalINR, 'INR');
+
+  document.getElementById('result-count').textContent = filtered.length+' result'+(filtered.length!==1?'s':'');
+
+  const empty = document.getElementById('empty-state');
+  const tbody = document.getElementById('po-tbody');
+  if (!filtered.length) { tbody.innerHTML=''; empty.style.display=''; return; }
+  empty.style.display='none';
+
+  tbody.innerHTML = filtered.map(p => {
+    const bc = p.status==='approved'?'badge-approved':p.status==='rejected'?'badge-rejected':'badge-pending';
+    const bt = p.status.charAt(0).toUpperCase()+p.status.slice(1);
+    let ac = '';
+    if (isMgr && p.status==='pending') {
+      ac = `<div class="approve-block"><input class="remark-inp" id="rm-${p.id}" placeholder="Optional remark…" value="${p.remark||''}"><div class="action-btns"><button class="btn-act btn-approve" onclick="approve(${p.id})"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Approve</button><button class="btn-act btn-reject" onclick="reject(${p.id})"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Reject</button></div></div>`;
+    } else if (isMgr) {
+      ac = `<span class="remark-display">${p.remark||'—'}</span>`;
+    } else {
+      ac = `<div class="action-btns"><button class="btn-act btn-delete" onclick="deletePO(${p.id})" title="Delete PO"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg></button></div>`;
+    }
+    return `<tr><td><span class="po-num">${p.po}</span></td><td><span class="vendor-name">${p.vendor}</span></td><td><span class="desc-text">${p.desc}</span></td><td class="amount-cell">${fmt(p.amount, p.currency)}</td><td class="date-cell">${fmtDate(p.date)}</td><td>${buildDocsCell(p)}</td><td><span class="badge ${bc}">${bt}</span></td><td class="action-cell">${ac}</td></tr>`;
+  }).join('');
+}
+
+render();
+</script>
+</body>
+</html>
